@@ -14,7 +14,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _firstNameCtrl;
   late TextEditingController _lastNameCtrl;
-  late TextEditingController _bmiCtrl;
+  late TextEditingController _weightCtrl;
+  late TextEditingController _heightCtrl;
+  late TextEditingController _waistCtrl;
   String? _sex;
   DateTime? _birthDate;
   bool _hasDiabetes = false;
@@ -30,8 +32,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     _firstNameCtrl = TextEditingController(text: p?['firstName'] ?? '');
     _lastNameCtrl = TextEditingController(text: p?['lastName'] ?? '');
-    _bmiCtrl = TextEditingController(
-        text: p?['bmi_kgm2']?.toString() ?? '');
+    _weightCtrl = TextEditingController(
+        text: p?['weight_kg']?.toString() ?? '');
+    _heightCtrl = TextEditingController(
+        text: p?['height_cm']?.toString() ?? '');
+    _waistCtrl = TextEditingController(
+        text: p?['waistCircumference_cm']?.toString() ?? '');
     _sex = p?['sex'];
     _hasDiabetes = p?['medicalHistory']?['hasDiabetes'] == true;
     _hasHypertension = p?['medicalHistory']?['hasHypertension'] == true;
@@ -60,6 +66,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final auth = context.read<AuthProvider>();
     final profileId = auth.profileId;
 
+    final weightKg = double.tryParse(_weightCtrl.text);
+    final heightCm = double.tryParse(_heightCtrl.text);
+    final heightM = (heightCm ?? 0) / 100;
+    final computedBmi = (weightKg ?? 0) > 0 && heightM > 0
+        ? double.parse((weightKg! / (heightM * heightM)).toStringAsFixed(1))
+        : null;
+
     final data = {
       'firstName': _firstNameCtrl.text.trim(),
       'lastName': _lastNameCtrl.text.trim(),
@@ -67,7 +80,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (_birthDate != null) 'birthDate': _birthDate!.toIso8601String(),
       if (_birthDate != null)
         'age': DateTime.now().difference(_birthDate!).inDays ~/ 365,
-      'bmi_kgm2': double.tryParse(_bmiCtrl.text),
+      'weight_kg': weightKg,
+      'height_cm': heightCm,
+      'bmi_kgm2': computedBmi,
+      'waistCircumference_cm': double.tryParse(_waistCtrl.text),
       'physicalActivity': _physicalActivity,
       'medicalHistory': {
         'hasDiabetes': _hasDiabetes,
@@ -268,9 +284,33 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 color: const Color(0xFF8B5CF6),
               ),
               const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StyledField(
+                      controller: _weightCtrl,
+                      label: 'Peso (kg)',
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _StyledField(
+                      controller: _heightCtrl,
+                      label: 'Altura (cm)',
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _BmiDisplay(weightCtrl: _weightCtrl, heightCtrl: _heightCtrl),
+              const SizedBox(height: 14),
               _StyledField(
-                controller: _bmiCtrl,
-                label: 'IMC (kg/m²)',
+                controller: _waistCtrl,
+                label: 'Cintura (cm)',
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
               ),
@@ -306,7 +346,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void dispose() {
     _firstNameCtrl.dispose();
     _lastNameCtrl.dispose();
-    _bmiCtrl.dispose();
+    _weightCtrl.dispose();
+    _heightCtrl.dispose();
+    _waistCtrl.dispose();
     super.dispose();
   }
 }
@@ -380,6 +422,98 @@ class _StyledField extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: Color(0xFF2563EB), width: 2),
         ),
+      ),
+    );
+  }
+}
+
+class _BmiDisplay extends StatefulWidget {
+  final TextEditingController weightCtrl;
+  final TextEditingController heightCtrl;
+
+  const _BmiDisplay({required this.weightCtrl, required this.heightCtrl});
+
+  @override
+  State<_BmiDisplay> createState() => _BmiDisplayState();
+}
+
+class _BmiDisplayState extends State<_BmiDisplay> {
+  @override
+  void initState() {
+    super.initState();
+    widget.weightCtrl.addListener(_update);
+    widget.heightCtrl.addListener(_update);
+  }
+
+  void _update() => setState(() {});
+
+  String _calcBmi() {
+    final w = double.tryParse(widget.weightCtrl.text);
+    final h = double.tryParse(widget.heightCtrl.text);
+    if (w == null || h == null || w <= 0 || h <= 0) return '—';
+    final hm = h / 100;
+    return (w / (hm * hm)).toStringAsFixed(1);
+  }
+
+  @override
+  void dispose() {
+    widget.weightCtrl.removeListener(_update);
+    widget.heightCtrl.removeListener(_update);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bmi = _calcBmi();
+    final bmiVal = double.tryParse(bmi);
+    final isRisk = bmiVal != null && bmiVal >= 25;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: isRisk
+            ? const Color(0xFFFEF2F2)
+            : const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isRisk
+              ? const Color(0xFFFCA5A5)
+              : const Color(0xFFBBF7D0),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.calculate,
+              size: 20,
+              color: isRisk ? const Color(0xFFEF4444) : const Color(0xFF22C55E)),
+          const SizedBox(width: 10),
+          Text('IMC: ',
+              style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[700],
+                  fontSize: 14)),
+          Text('$bmi kg/m²',
+              style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: isRisk ? const Color(0xFFEF4444) : const Color(0xFF22C55E))),
+          if (bmiVal != null) ...[
+            const Spacer(),
+            Text(
+              bmiVal < 18.5
+                  ? 'Bajo peso'
+                  : bmiVal < 25
+                      ? 'Normal'
+                      : bmiVal < 30
+                          ? 'Sobrepeso'
+                          : 'Obesidad',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isRisk ? const Color(0xFFEF4444) : const Color(0xFF22C55E)),
+            ),
+          ],
+        ],
       ),
     );
   }

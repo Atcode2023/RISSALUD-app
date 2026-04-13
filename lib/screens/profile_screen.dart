@@ -101,7 +101,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final hasDiabetes = profile?['medicalHistory']?['hasDiabetes'] == true;
     final hasHypertension =
         profile?['medicalHistory']?['hasHypertension'] == true;
+    final weightKg = profile?['weight_kg'];
+    final heightCm = profile?['height_cm'];
     final bmi = profile?['bmi_kgm2'];
+    final waist = profile?['waistCircumference_cm'];
     final activity = profile?['physicalActivity'];
 
     return Scaffold(
@@ -255,11 +258,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ? const Color(0xFFEF4444)
                       : const Color(0xFF22C55E),
                 ),
-                if (bmi != null)
+                if (weightKg != null)
                   _InfoRow(
                     icon: Icons.monitor_weight,
+                    label: 'Peso',
+                    value: '$weightKg kg',
+                  ),
+                if (heightCm != null)
+                  _InfoRow(
+                    icon: Icons.height,
+                    label: 'Altura',
+                    value: '$heightCm cm',
+                  ),
+                if (bmi != null)
+                  _InfoRow(
+                    icon: Icons.calculate,
                     label: 'IMC',
                     value: '$bmi kg/m²',
+                    valueColor: (bmi is num && bmi >= 25)
+                        ? const Color(0xFFEF4444)
+                        : const Color(0xFF22C55E),
+                  ),
+                if (waist != null)
+                  _InfoRow(
+                    icon: Icons.straighten,
+                    label: 'Cintura',
+                    value: '$waist cm',
                   ),
                 _InfoRow(
                   icon: Icons.directions_run,

@@ -11,9 +11,6 @@ class _Question {
   final String riskHint;
   final IconData icon;
   final Color color;
-  final bool isBoolean;
-  final String? yesLabel;
-  final String? noLabel;
 
   const _Question({
     required this.number,
@@ -23,15 +20,20 @@ class _Question {
     required this.riskHint,
     required this.icon,
     required this.color,
-    this.isBoolean = false,
-    this.yesLabel,
-    this.noLabel,
   });
 }
 
 const _questions = [
   _Question(
     number: 1,
+    question: 'Índice de Masa Corporal',
+    category: 'Índice corporal',
+    riskHint: 'IMC = Peso / Altura². Riesgo: ≥25 kg/m²',
+    icon: Icons.monitor_weight,
+    color: Color(0xFFD946EF),
+  ),
+  _Question(
+    number: 2,
     question: '¿Cuál es tu circunferencia abdominal?',
     category: 'Circunferencia abdominal',
     unit: 'cm',
@@ -40,7 +42,7 @@ const _questions = [
     color: Color(0xFFEF4444),
   ),
   _Question(
-    number: 2,
+    number: 3,
     question: '¿Cuál es tu Presión Arterial Sistólica?',
     category: 'Presión arterial',
     unit: 'mmHg',
@@ -49,7 +51,7 @@ const _questions = [
     color: Color(0xFFF97316),
   ),
   _Question(
-    number: 3,
+    number: 4,
     question: '¿Cuál es tu Presión Arterial Diastólica?',
     category: 'Presión arterial',
     unit: 'mmHg',
@@ -58,7 +60,7 @@ const _questions = [
     color: Color(0xFFF97316),
   ),
   _Question(
-    number: 4,
+    number: 5,
     question: '¿Cuál es tu Glucosa en Ayuno?',
     category: 'Glucosa elevada',
     unit: 'mg/dL',
@@ -67,7 +69,7 @@ const _questions = [
     color: Color(0xFF8B5CF6),
   ),
   _Question(
-    number: 5,
+    number: 6,
     question: '¿Cuáles son tus Triglicéridos?',
     category: 'Triglicéridos',
     unit: 'mg/dL',
@@ -76,51 +78,13 @@ const _questions = [
     color: Color(0xFFEC4899),
   ),
   _Question(
-    number: 6,
+    number: 7,
     question: '¿Cuál es tu Colesterol HDL?',
     category: 'HDL (Colesterol bueno)',
     unit: 'mg/dL',
     riskHint: 'Hombres <40 · Mujeres <50 mg/dL',
     icon: Icons.shield,
     color: Color(0xFF14B8A6),
-  ),
-  _Question(
-    number: 7,
-    question: '¿Tienes antecedentes de Diabetes?',
-    category: 'Historia médica',
-    riskHint: 'Selecciona una opción',
-    icon: Icons.medical_information,
-    color: Color(0xFF6366F1),
-    isBoolean: true,
-  ),
-  _Question(
-    number: 8,
-    question: '¿Tienes antecedentes de Hipertensión?',
-    category: 'Historia médica',
-    riskHint: 'Selecciona una opción',
-    icon: Icons.monitor_heart,
-    color: Color(0xFF6366F1),
-    isBoolean: true,
-  ),
-  _Question(
-    number: 9,
-    question: '¿Cuál es tu Índice de Masa Corporal (IMC)?',
-    category: 'Índice corporal',
-    unit: 'kg/m²',
-    riskHint: 'Riesgo: ≥25 kg/m²',
-    icon: Icons.monitor_weight,
-    color: Color(0xFFD946EF),
-  ),
-  _Question(
-    number: 10,
-    question: '¿Realizas actividad física regularmente?',
-    category: 'Estilo de vida',
-    riskHint: '≥150 minutos por semana',
-    icon: Icons.directions_run,
-    color: Color(0xFF22C55E),
-    isBoolean: true,
-    yesLabel: 'Sí (≥150 min/sem)',
-    noLabel: 'No',
   ),
 ];
 
@@ -136,16 +100,18 @@ class _TestScreenState extends State<TestScreen> with TickerProviderStateMixin {
   int _current = 0;
   bool _submitting = false;
 
-  // 7 controllers numéricos: Q1-Q6 (indices 0-5) + Q9 (indice 6)
+  // 6 controllers numéricos: Q2=cintura, Q3=sist, Q4=diast, Q5=gluc, Q6=trig, Q7=HDL
   final List<TextEditingController> _numCtrls =
-      List.generate(7, (_) => TextEditingController());
+      List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _focusNodes =
-      List.generate(7, (_) => FocusNode());
+      List.generate(6, (_) => FocusNode());
 
-  // 3 booleanos: Q7, Q8, Q10
-  bool? _q7Diabetes;
-  bool? _q8Hypertension;
-  bool? _q10Activity;
+  // Controllers para paso dual (peso + altura)
+  final _weightCtrl = TextEditingController();
+  final _heightCtrl = TextEditingController();
+  final _weightFocus = FocusNode();
+  final _heightFocus = FocusNode();
+
 
   late AnimationController _progressAnim;
   late Animation<double> _progressTween;
@@ -163,25 +129,12 @@ class _TestScreenState extends State<TestScreen> with TickerProviderStateMixin {
   }
 
   // Mapea número de pregunta a índice del controller numérico
+  // Q2=cintura, Q3=sistólica, Q4=diastólica, Q5=glucosa, Q6=triglicéridos, Q7=HDL
   int _numIdx(int qNumber) {
-    const map = {1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 9: 6};
+    const map = {2: 0, 3: 1, 4: 2, 5: 3, 6: 4, 7: 5};
     return map[qNumber]!;
   }
 
-  bool? _getBool(int qNumber) {
-    if (qNumber == 7) return _q7Diabetes;
-    if (qNumber == 8) return _q8Hypertension;
-    if (qNumber == 10) return _q10Activity;
-    return null;
-  }
-
-  void _setBool(int qNumber, bool val) {
-    setState(() {
-      if (qNumber == 7) _q7Diabetes = val;
-      if (qNumber == 8) _q8Hypertension = val;
-      if (qNumber == 10) _q10Activity = val;
-    });
-  }
 
   void _updateProgress() {
     final target = (_current + 1) / _questions.length;
@@ -194,7 +147,12 @@ class _TestScreenState extends State<TestScreen> with TickerProviderStateMixin {
 
   void _focusCurrent() {
     final q = _questions[_current];
-    if (!q.isBoolean) {
+    if (q.number == 1) {
+      // Paso dual: focus en peso
+      Future.delayed(const Duration(milliseconds: 400), () {
+        if (mounted) _weightFocus.requestFocus();
+      });
+    } else {
       final idx = _numIdx(q.number);
       Future.delayed(const Duration(milliseconds: 400), () {
         if (mounted) _focusNodes[idx].requestFocus();
@@ -221,9 +179,11 @@ class _TestScreenState extends State<TestScreen> with TickerProviderStateMixin {
 
   bool _validateCurrent() {
     final q = _questions[_current];
-    if (q.isBoolean) {
-      if (_getBool(q.number) == null) {
-        _showValidationError('Selecciona una opción para continuar');
+    if (q.number == 1) {
+      final w = _weightCtrl.text.trim();
+      final h = _heightCtrl.text.trim();
+      if (w.isEmpty || h.isEmpty || double.tryParse(w) == null || double.tryParse(h) == null) {
+        _showValidationError('Ingresa peso y altura');
         return false;
       }
       return true;
@@ -305,6 +265,13 @@ class _TestScreenState extends State<TestScreen> with TickerProviderStateMixin {
     if (confirm != true) return;
     setState(() => _submitting = true);
 
+    final weightKg = double.tryParse(_weightCtrl.text) ?? 0;
+    final heightCm = double.tryParse(_heightCtrl.text) ?? 0;
+    final heightM = heightCm / 100;
+    final computedBmi = weightKg > 0 && heightM > 0
+        ? double.parse((weightKg / (heightM * heightM)).toStringAsFixed(1))
+        : null;
+
     final payload = {
       'measurements': {
         'waistCircumference_cm': double.tryParse(_numCtrls[0].text) ?? 0,
@@ -314,10 +281,9 @@ class _TestScreenState extends State<TestScreen> with TickerProviderStateMixin {
         'triglycerides_mgdL': double.tryParse(_numCtrls[4].text) ?? 0,
         'hdlCholesterol_mgdL': double.tryParse(_numCtrls[5].text) ?? 0,
       },
-      'hasDiabetes': _q7Diabetes ?? false,
-      'hasHypertension': _q8Hypertension ?? false,
-      'bmi_kgm2': double.tryParse(_numCtrls[6].text),
-      'physicalActivity': _q10Activity ?? false,
+      'weight_kg': weightKg > 0 ? weightKg : null,
+      'height_cm': heightCm > 0 ? heightCm : null,
+      'bmi_kgm2': computedBmi,
     };
 
     try {
@@ -591,7 +557,8 @@ class _TestScreenState extends State<TestScreen> with TickerProviderStateMixin {
                   color: Color(0xFF1E293B),
                   height: 1.3)),
           const SizedBox(height: 32),
-          if (q.isBoolean) _buildBooleanInput(q) else _buildNumericInput(q),
+          if (q.number == 1) _buildDualInput(q)
+          else _buildNumericInput(q),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(14),
@@ -613,6 +580,128 @@ class _TestScreenState extends State<TestScreen> with TickerProviderStateMixin {
           ),
         ],
       ),
+    );
+  }
+
+  double? _calcBmi() {
+    final w = double.tryParse(_weightCtrl.text);
+    final h = double.tryParse(_heightCtrl.text);
+    if (w == null || h == null || w <= 0 || h <= 0) return null;
+    final hm = h / 100;
+    return double.parse((w / (hm * hm)).toStringAsFixed(1));
+  }
+
+  Widget _buildDualInput(_Question q) {
+    final bmi = _calcBmi();
+    final isRisk = bmi != null && bmi >= 25;
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(color: q.color.withValues(alpha: 0.08), blurRadius: 20, offset: const Offset(0, 8)),
+                  ],
+                ),
+                child: TextField(
+                  controller: _weightCtrl,
+                  focusNode: _weightFocus,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: q.color),
+                  decoration: InputDecoration(
+                    labelText: 'Peso',
+                    suffixText: 'kg',
+                    suffixStyle: TextStyle(color: q.color.withValues(alpha: 0.5), fontSize: 16),
+                    filled: true, fillColor: Colors.white,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: Colors.grey[200]!)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: Colors.grey[200]!)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: q.color, width: 2)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => _heightFocus.requestFocus(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(color: q.color.withValues(alpha: 0.08), blurRadius: 20, offset: const Offset(0, 8)),
+                  ],
+                ),
+                child: TextField(
+                  controller: _heightCtrl,
+                  focusNode: _heightFocus,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: q.color),
+                  decoration: InputDecoration(
+                    labelText: 'Altura',
+                    suffixText: 'cm',
+                    suffixStyle: TextStyle(color: q.color.withValues(alpha: 0.5), fontSize: 16),
+                    filled: true, fillColor: Colors.white,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: Colors.grey[200]!)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: Colors.grey[200]!)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: q.color, width: 2)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) {
+                    if (_current < _questions.length - 1) _next();
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (bmi != null) ...[
+          const SizedBox(height: 20),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+            decoration: BoxDecoration(
+              color: isRisk ? const Color(0xFFFEF2F2) : const Color(0xFFF0FDF4),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: isRisk ? const Color(0xFFFCA5A5) : const Color(0xFFBBF7D0), width: 1.5),
+            ),
+            child: Column(
+              children: [
+                Text('IMC CALCULADO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey[500], letterSpacing: 1.5)),
+                const SizedBox(height: 6),
+                Text('$bmi', style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: isRisk ? const Color(0xFFEF4444) : const Color(0xFF22C55E))),
+                Text('kg/m²', style: TextStyle(fontSize: 14, color: Colors.grey[500])),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: (bmi < 18.5 ? const Color(0xFF3B82F6) : bmi < 25 ? const Color(0xFF22C55E) : bmi < 30 ? const Color(0xFFF97316) : const Color(0xFFEF4444)).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    bmi < 18.5 ? 'Bajo peso' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Sobrepeso' : 'Obesidad',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 13,
+                      color: bmi < 18.5 ? const Color(0xFF3B82F6) : bmi < 25 ? const Color(0xFF22C55E) : bmi < 30 ? const Color(0xFFF97316) : const Color(0xFFEF4444),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -669,52 +758,14 @@ class _TestScreenState extends State<TestScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildBooleanInput(_Question q) {
-    final val = _getBool(q.number);
-    final yesLabel = q.yesLabel ?? 'Sí';
-    final noLabel = q.noLabel ?? 'No';
-
-    return Row(
-      children: [
-        Expanded(
-          child: _BoolCard(
-            label: yesLabel,
-            icon: Icons.check_circle_outline,
-            selected: val == true,
-            color: const Color(0xFF22C55E),
-            onTap: () {
-              _setBool(q.number, true);
-              HapticFeedback.lightImpact();
-              Future.delayed(const Duration(milliseconds: 350), () {
-                if (_current < _questions.length - 1) _next();
-              });
-            },
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _BoolCard(
-            label: noLabel,
-            icon: Icons.cancel_outlined,
-            selected: val == false,
-            color: const Color(0xFFEF4444),
-            onTap: () {
-              _setBool(q.number, false);
-              HapticFeedback.lightImpact();
-              Future.delayed(const Duration(milliseconds: 350), () {
-                if (_current < _questions.length - 1) _next();
-              });
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   void dispose() {
     _pageCtrl.dispose();
     _progressAnim.dispose();
+    _weightCtrl.dispose();
+    _heightCtrl.dispose();
+    _weightFocus.dispose();
+    _heightFocus.dispose();
     for (final c in _numCtrls) {
       c.dispose();
     }
@@ -725,65 +776,3 @@ class _TestScreenState extends State<TestScreen> with TickerProviderStateMixin {
   }
 }
 
-class _BoolCard extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _BoolCard({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.1) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? color : Colors.grey[200]!,
-            width: selected ? 2.5 : 1.5,
-          ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                      color: color.withValues(alpha: 0.15),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6))
-                ]
-              : [],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedScale(
-              scale: selected ? 1.1 : 1.0,
-              duration: const Duration(milliseconds: 250),
-              child: Icon(selected ? Icons.check_circle : icon,
-                  size: 36, color: selected ? color : Colors.grey[400]),
-            ),
-            const SizedBox(height: 10),
-            Text(label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight:
-                        selected ? FontWeight.bold : FontWeight.w500,
-                    color: selected ? color : Colors.grey[600])),
-          ],
-        ),
-      ),
-    );
-  }
-}
